@@ -45,15 +45,19 @@ php tests/background-preview-regressions.php
 
 Il runner usa le funzioni reali del core WordPress; `WP_CORE_DIR` permette di indicare una installazione esterna. Verifica sfondi remoti, locali, annidati, URL malformati, opt-in e assenza di falsi positivi sui link testuali.
 
-Verifiche complete dell’editor e smoke con WordPress:
+Verifiche complete dell’editor (dalla root del plugin):
 
 ```bash
 cd editor
 npm run lint:js
 npm run lint:style
 npm run build
-cd ../../../..
-wp eval-file wp-content/plugins/corsivo-layouts/tests/runtime-smoke.php --skip-plugins --skip-themes
+```
+
+Esegui lo smoke test dalla root di un’installazione WordPress configurata, indicando il percorso del checkout.
+
+```bash
+wp eval-file /percorso/al/checkout/tests/runtime-smoke.php --skip-plugins --skip-themes
 ```
 
 Il runner carica da sé il plugin, crea un post fixture e verifica: normalizzazione e precedenze tra collezione specifica e `all`, `inherit_all`, policy delle anteprime remote (inclusi URL malformati e mappe risorse corrotte), allowlist dei blocchi, limiti di profondità e quantità con i relativi `detail`, diagnostica degli asset editor.

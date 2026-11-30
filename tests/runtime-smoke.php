@@ -2,7 +2,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-require_once WP_PLUGIN_DIR . '/corsivo-layouts/corsivo-layouts.php';
+require_once dirname( __DIR__ ) . '/corsivo-layouts.php';
 
 function corsivo_layouts_assert( $condition, $message ) {
 	if ( ! $condition ) {
