@@ -378,6 +378,35 @@ corsivo_layouts_assert(
 	'Invalid block attributes were not diagnosed.'
 );
 
+$rejections = array();
+$size_limited_collection = \Corsivo\Layouts\normalize_collection(
+	array(
+		'templates' => array(
+			array(
+				'name'        => 'Oversized description',
+				'description' => str_repeat( 'x', \Corsivo\Layouts\MAX_TEMPLATE_BYTES ),
+				'blocks'      => array(),
+			),
+			array(
+				'name'   => 'Oversized editor JSON',
+				'blocks' => array(
+					array( 'core/paragraph', array( 'content' => str_repeat( '&', 50000 ) ), array() ),
+				),
+			),
+			array( 'id' => 'small', 'name' => 'Small', 'blocks' => array() ),
+		),
+	),
+	'diagnostics',
+	'post',
+	array(),
+	true
+);
+corsivo_layouts_assert( array( 'small' ) === array_column( $size_limited_collection['templates'], 'id' ), 'Oversized templates were not filtered independently.' );
+corsivo_layouts_assert(
+	array( 'template_too_large', 'template_too_large' ) === array_column( $rejections, 'reason' ),
+	'Oversized editor payloads were not diagnosed.'
+);
+
 $asset_issues = array();
 $asset_issue_callback = static function ( $diagnostic ) use ( &$asset_issues ) {
 	$asset_issues[] = $diagnostic;

@@ -1,4 +1,5 @@
 = Unreleased =
+* Applicato il limite di 256 KB al JSON completo del layout inviato all’editor, inclusi descrizione e altri campi opzionali.
 * Chiusi i bypass della policy delle anteprime tramite backslash, escape CSS ed entità HTML negli URL, mantenendo intatti gli attributi dei layout.
 * Corretto il bootstrap dei test isolati per caricare anche le funzioni UTF-8 del core.
 * Estesa la protezione delle anteprime agli sfondi backgroundImage dei blocchi, anche annidati, preservando la policy same-origin e opt-in remoto; aggiunte regressioni dedicate.

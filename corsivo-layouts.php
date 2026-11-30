@@ -25,6 +25,7 @@ const MAX_BLOCKS_PER_TEMPLATE = 250;
 const MAX_BLOCK_DEPTH         = 20;
 const MAX_TEMPLATE_BYTES      = 262144;
 const MAX_CONFIGURATION_BYTES = 2097152;
+const EDITOR_JSON_FLAGS       = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
 function template_collections( $context = array() ) {
 	$collections = apply_filters( 'corsivo_layouts_templates', array(), $context );
@@ -410,6 +411,11 @@ function normalize_template( $template, $collection, $index, $post_type, $page_t
 		$normalized['preview_disabled'] = true;
 	}
 
+	$editor_json = wp_json_encode( $normalized, EDITOR_JSON_FLAGS );
+	if ( false === $editor_json || strlen( $editor_json ) > MAX_TEMPLATE_BYTES ) {
+		return reject_template( $collection, $index, 'template_too_large' );
+	}
+
 	return $normalized;
 }
 
@@ -654,10 +660,7 @@ function enqueue_editor_assets() {
 		return;
 	}
 
-	$configuration_json = wp_json_encode(
-		$configuration,
-		JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
-	);
+	$configuration_json = wp_json_encode( $configuration, EDITOR_JSON_FLAGS );
 
 	if ( false === $configuration_json ) {
 		reject_template( 'configuration', 'payload', 'invalid_configuration' );
