@@ -5,7 +5,7 @@ import {
 import { select, useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 
-import { getMissingBlockTypes } from './templateBlocks';
+import { expandPatterns, getMissingBlockTypes } from './templateBlocks';
 
 const APPLIED_NOTICE_ID = 'corsivo-layouts-applied';
 
@@ -37,6 +37,33 @@ function canReplaceBlocks( blockEditor, currentBlocks, replacementBlocks ) {
 	return replacementBlocks.every( ( block ) =>
 		blockEditor.canInsertBlockType( block.name )
 	);
+}
+
+function areBlockTypesAllowed( allowedBlockTypes, blocks ) {
+	return (
+		! Array.isArray( allowedBlockTypes ) ||
+		blocks.every(
+			( { name, innerBlocks } ) =>
+				allowedBlockTypes.includes( name ) &&
+				areBlockTypesAllowed( allowedBlockTypes, innerBlocks )
+		)
+	);
+}
+
+function createReplacementBlocks( blockEditor, template ) {
+	const templateBlocks = createBlocksFromInnerBlocksTemplate(
+		template.blocks
+	);
+	const expandedBlocks = expandPatterns(
+		templateBlocks,
+		select( 'core' ).getBlockPatterns() ?? []
+	);
+
+	const { allowedBlockTypes } = blockEditor.getSettings();
+
+	return areBlockTypesAllowed( allowedBlockTypes, expandedBlocks )
+		? expandedBlocks
+		: templateBlocks;
 }
 
 function applyEdits( editPost, edits, applicationState ) {
@@ -104,10 +131,11 @@ export default function useApplyTemplate() {
 			return false;
 		}
 
+		const blockEditor = select( 'core/block-editor' );
 		let nextBlocks;
 
 		try {
-			nextBlocks = createBlocksFromInnerBlocksTemplate( template.blocks );
+			nextBlocks = createReplacementBlocks( blockEditor, template );
 		} catch {
 			createErrorNotice(
 				__(
@@ -119,7 +147,6 @@ export default function useApplyTemplate() {
 			return false;
 		}
 
-		const blockEditor = select( 'core/block-editor' );
 		const previousBlocks = blockEditor.getBlocks();
 
 		if ( ! canReplaceBlocks( blockEditor, previousBlocks, nextBlocks ) ) {

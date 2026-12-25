@@ -1,9 +1,14 @@
 import { BlockPreview } from '@wordpress/block-editor';
 import { createBlocksFromInnerBlocksTemplate } from '@wordpress/blocks';
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useSelect } from '@wordpress/data';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { getMissingBlockTypes } from './templateBlocks';
+import {
+	expandPatterns,
+	getMissingBlockTypes,
+	usesPatterns,
+} from './templateBlocks';
 
 export default function TemplateCard( {
 	template,
@@ -15,51 +20,38 @@ export default function TemplateCard( {
 	const [ isPreviewVisible, setPreviewVisible ] = useState( false );
 	const [ , setAvailabilityRevision ] = useState( 0 );
 	const previewElement = useRef( null );
-	const preview = ( () => {
-		const missingBlockTypes = getMissingBlockTypes( template.blocks );
+	const { patterns, arePatternsReady } = useSelect( ( select ) => {
+		const core = select( 'core' );
 
-		if ( missingBlockTypes.length || ! isPreviewVisible ) {
-			return {
-				blocks: [],
-				missingBlockTypes,
-				failed: false,
-				deferred: ! isPreviewVisible,
-				protected: false,
-			};
-		}
-
-		if ( template.preview_disabled ) {
-			return {
-				blocks: [],
-				missingBlockTypes: [],
-				failed: false,
-				deferred: false,
-				protected: true,
-			};
+		return {
+			patterns: core.getBlockPatterns(),
+			arePatternsReady: core.hasFinishedResolution( 'getBlockPatterns' ),
+		};
+	}, [] );
+	const isDisabled =
+		disabled || ( ! arePatternsReady && usesPatterns( template.blocks ) );
+	const missingBlockTypes = getMissingBlockTypes( template.blocks );
+	const canPreview =
+		isPreviewVisible &&
+		! template.preview_disabled &&
+		! missingBlockTypes.length;
+	const previewBlocks = useMemo( () => {
+		if ( ! canPreview ) {
+			return [];
 		}
 
 		try {
-			return {
-				blocks: createBlocksFromInnerBlocksTemplate( template.blocks ),
-				missingBlockTypes: [],
-				failed: false,
-				deferred: false,
-				protected: false,
-			};
+			return expandPatterns(
+				createBlocksFromInnerBlocksTemplate( template.blocks ),
+				patterns ?? []
+			);
 		} catch {
-			return {
-				blocks: [],
-				missingBlockTypes: [],
-				failed: true,
-				deferred: false,
-				protected: false,
-			};
+			return null;
 		}
-	} )();
-	const isUnavailable =
-		preview.failed || preview.missingBlockTypes.length > 0;
-	const unavailableMessage = preview.missingBlockTypes.length
-		? preview.missingBlockTypes.join( ', ' )
+	}, [ canPreview, patterns, template.blocks ] );
+	const isUnavailable = ! previewBlocks || missingBlockTypes.length > 0;
+	const unavailableMessage = missingBlockTypes.length
+		? missingBlockTypes.join( ', ' )
 		: __( 'Anteprima non disponibile', 'corsivo-layouts' );
 	const statusId = `corsivo-layouts-${ template.id }-status`;
 	let previewContent;
@@ -121,17 +113,17 @@ export default function TemplateCard( {
 				onError={ () => setImageFailed( true ) }
 			/>
 		);
-	} else if ( preview.protected ) {
+	} else if ( template.preview_disabled ) {
 		previewContent = (
 			<span className="corsivo-layouts-card-placeholder">
 				{ __( 'Anteprima protetta', 'corsivo-layouts' ) }
 			</span>
 		);
-	} else if ( preview.deferred ) {
+	} else if ( ! isPreviewVisible ) {
 		previewContent = null;
 	} else {
 		previewContent = (
-			<BlockPreview blocks={ preview.blocks } viewportWidth={ 1200 } />
+			<BlockPreview blocks={ previewBlocks } viewportWidth={ 1200 } />
 		);
 	}
 
@@ -141,8 +133,8 @@ export default function TemplateCard( {
 			className={ `corsivo-layouts-card${
 				isSelected ? ' is-selected' : ''
 			}${ isUnavailable ? ' is-unavailable' : '' }` }
-			disabled={ disabled }
-			aria-disabled={ disabled || isUnavailable }
+			disabled={ isDisabled }
+			aria-disabled={ isDisabled || isUnavailable }
 			aria-pressed={ isSelected }
 			aria-describedby={ isUnavailable ? statusId : undefined }
 			onFocus={ refreshAvailability }
@@ -163,7 +155,7 @@ export default function TemplateCard( {
 			) }
 			{ isUnavailable && (
 				<span id={ statusId } className="corsivo-layouts-card-status">
-					{ preview.missingBlockTypes.length > 0 && (
+					{ missingBlockTypes.length > 0 && (
 						<>
 							{ __(
 								'Blocchi non disponibili:',

@@ -1,4 +1,11 @@
-= Unreleased =
+= 1.2.3 — 25/12/2026 =
+* Corrette le anteprime dei layout composti da pattern: da WordPress 7 il blocco `core/pattern` non si espande più dentro `BlockPreview`, quindi i pattern vengono risolti prima di disegnare la card.
+* Esteso ai contenuti dei pattern, anche annidati, il controllo delle risorse remote; un pattern non registrato disabilita l'anteprima.
+* Corretto "Annulla" dopo l'applicazione di un layout composto da pattern: i pattern vengono risolti prima dell'inserimento, quindi il contenuto resta confrontabile. Restano esclusi i layout con blocchi che riscrivono i propri attributi al caricamento.
+* Le card dei layout composti da pattern si attivano solo quando i pattern sono stati caricati.
+* Il controllo delle risorse remote riconosce ora più URL nello stesso CSS senza spazi e ignora i namespace XML degli SVG; controllato anche il CSS personalizzato dei singoli blocchi.
+* Evitato il ricalcolo dell'anteprima a ogni focus o clic sulla card.
+* Corretta la larghezza delle anteprime, disegnate a metà card perché il contenitore era flex.
 * Applicato il limite di 256 KB al JSON completo del layout inviato all’editor, inclusi descrizione e altri campi opzionali.
 * Chiusi i bypass della policy delle anteprime tramite backslash, escape CSS ed entità HTML negli URL, mantenendo intatti gli attributi dei layout.
 * Corretto il bootstrap dei test isolati per caricare anche le funzioni UTF-8 del core.

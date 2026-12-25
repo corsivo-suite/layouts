@@ -18,7 +18,7 @@ I contenuti dei siti cliente nascono quasi sempre dalla stessa struttura: una la
 
 **Applicazione** — sostituisce tutti i blocchi correnti (con conferma esplicita se il contenuto non è vuoto) ed eventualmente imposta il page template, in un'unica `editPost`. Lo snackbar "Layout applicato" offre Annulla, che ripristina blocchi e page template solo se il contenuto non è cambiato nel frattempo; blocchi non registrati nel client bloccano l'applicazione per intero, mai parziale.
 
-**Anteprime** — `BlockPreview` live, lazy via IntersectionObserver, o screenshot `image` se dichiarato. Le immagini remote e i blocchi che referenziano risorse remote non consentite vengono neutralizzati: screenshot solo same-origin e anteprima live sostituita da un placeholder ("Anteprima protetta"), salvo opt-in esplicito via `corsivo_layouts_allow_remote_preview`. Il controllo include gli sfondi `style.background.backgroundImage` condivisi dai blocchi, anche annidati, sia come oggetto con `url` sia come stringa CSS. La mappa degli attributi che caricano risorse copre i blocchi core ed è estendibile per i blocchi custom via `corsivo_layouts_preview_resource_attributes`; i default core non sono rimovibili, solo estendibili.
+**Anteprime** — `BlockPreview` live, lazy via IntersectionObserver, o screenshot `image` se dichiarato. Le immagini remote e i blocchi che referenziano risorse remote non consentite vengono neutralizzati: screenshot solo same-origin e anteprima live sostituita da un placeholder ("Anteprima protetta"), salvo opt-in esplicito via `corsivo_layouts_allow_remote_preview`. Il controllo include gli sfondi `style.background.backgroundImage` condivisi dai blocchi, anche annidati, sia come oggetto con `url` sia come stringa CSS. I layout possono usare `core/pattern`: i pattern vengono espansi nell’anteprima dopo lo stesso controllo, applicato anche al loro contenuto. La mappa degli attributi che caricano risorse copre i blocchi core ed è estendibile per i blocchi custom via `corsivo_layouts_preview_resource_attributes`; i default core non sono rimovibili, solo estendibili.
 
 ## Punti rilevanti
 
@@ -26,7 +26,7 @@ I contenuti dei siti cliente nascono quasi sempre dalla stessa struttura: una la
 - Privacy delle anteprime: gli attributi risorsa riconosciuti vengono controllati prima di generare l'anteprima, incluse varianti malformate degli URL ed entità HTML. Gli URL con backslash o escape CSS disabilitano l'anteprima perché i parser PHP e browser possono interpretarli diversamente. I blocchi custom devono dichiarare i propri attributi risorsa tramite il filtro dedicato.
 - Fail-closed con diagnostica: i layout invalidi spariscono in produzione e fanno rumore in debug, sempre con l'action osservabile.
 - Un solo file PHP più il bundle editor: superficie minima, nessuna classe, tutto in namespace.
-- Requisiti dichiarati: WordPress 6.6+, PHP 8.1+. Versione 1.2.2.
+- Requisiti dichiarati: WordPress 6.6+, PHP 8.1+. Versione 1.2.3.
 
 ## Integrazioni con la suite
 

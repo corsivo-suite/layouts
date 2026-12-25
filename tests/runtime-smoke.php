@@ -257,6 +257,75 @@ corsivo_layouts_assert(
 );
 remove_filter( 'corsivo_layouts_allow_remote_preview', $background_opt_in_callback );
 
+$local_origin  = wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . wp_parse_url( home_url(), PHP_URL_HOST );
+$pattern_cases = array(
+	'local image'       => array( '<!-- wp:image --><figure class="wp-block-image"><img src="/local.jpg" alt=""/></figure><!-- /wp:image -->', false ),
+	'external link'     => array( '<!-- wp:paragraph --><p><a href="https://partner.example/">Partner</a></p><!-- /wp:paragraph -->', false ),
+	'remote image'      => array( '<!-- wp:image --><figure class="wp-block-image"><img src="https://tracker.example/image.jpg" alt=""/></figure><!-- /wp:image -->', true ),
+	'remote srcset'     => array( '<img src="/local.jpg" srcset="/local.jpg 1x, https://tracker.example/image.jpg 2x" alt=""/>', true ),
+	'remote style tag'  => array( '<!-- wp:html --><style>body{background:url(https://tracker.example/image.jpg)}</style><!-- /wp:html -->', true ),
+	'remote srcdoc'     => array( '<!-- wp:html --><iframe srcdoc="&lt;img src=https://tracker.example/image.jpg&gt;"></iframe><!-- /wp:html -->', true ),
+	'remote script'     => array( '<!-- wp:html --><script>new Image().src="https://tracker.example/image.jpg"</script><!-- /wp:html -->', true ),
+	'minified CSS'      => array( '<!-- wp:html --><style>.a{background:url(' . home_url( '/a.jpg' ) . ')}.b{background:url(https://tracker.example/b.jpg)}</style><!-- /wp:html -->', true ),
+	'multi background'  => array( '<div style="background-image:url(' . home_url( '/a.jpg' ) . '),url(https://tracker.example/b.jpg)"></div>', true ),
+	'inline SVG'        => array( '<!-- wp:html --><svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1v1z"/></svg><!-- /wp:html -->', false ),
+	'remote inside SVG' => array( '<!-- wp:html --><svg xmlns="http://www.w3.org/2000/svg"><image href="https://tracker.example/image.jpg"/></svg><!-- /wp:html -->', true ),
+	'empty SVG title'   => array( '<!-- wp:html --><svg><title/></svg><!-- /wp:html --><img src="https://tracker.example/image.jpg" alt=""/>', true ),
+	'hidden by title'   => array( '<svg><title/></svg><img src="https://tracker.example/image.jpg" alt=""/><svg><title>Icon</title></svg>', true ),
+	'fake namespace'    => array( '<!-- wp:html --><p> xmlns="http://www.w3.org/<img src=https://tracker.example/image.jpg>"</p><!-- /wp:html -->', true ),
+	'custom CSS'        => array( '<!-- wp:group {"style":{"css":"background:url(https://tracker.example/image.jpg)"}} --><div class="wp-block-group"></div><!-- /wp:group -->', true ),
+	'disguised host'    => array( '<!-- wp:html --><img src="' . $local_origin . ';@tracker.example/image.jpg" alt=""/><!-- /wp:html -->', true ),
+	'comma in filename' => array( '<div style="background-image:url(' . home_url( '/a,b.jpg' ) . ')"></div>', false ),
+	'remote attribute'  => array( '<!-- wp:group {"style":{"background":{"backgroundImage":{"url":"https://tracker.example/image.jpg"}}}} --><div class="wp-block-group"></div><!-- /wp:group -->', true ),
+	'nested remote'     => array( '<!-- wp:group --><div class="wp-block-group"><!-- wp:pattern {"slug":"layouts-smoke/remote-image"} /--></div><!-- /wp:group -->', true ),
+	'recursive pattern' => array( '<!-- wp:pattern {"slug":"layouts-smoke/recursive-pattern"} /-->', false ),
+);
+
+foreach ( $pattern_cases as $case => $pattern_case ) {
+	register_block_pattern(
+		'layouts-smoke/' . sanitize_title( $case ),
+		array( 'title' => $case, 'content' => $pattern_case[0] )
+	);
+}
+
+foreach ( $pattern_cases as $case => $pattern_case ) {
+	corsivo_layouts_assert(
+		$pattern_case[1] === \Corsivo\Layouts\block_templates_have_remote_resources(
+			array( array( 'core/pattern', array( 'slug' => 'layouts-smoke/' . sanitize_title( $case ) ), array() ) ),
+			'pattern-smoke',
+			'post'
+		),
+		$case . ' pattern preview policy failed.'
+	);
+}
+
+foreach ( array( ';@tracker.example/a.jpg', ',@tracker.example/a.jpg', ';.tracker.example/a.jpg' ) as $disguised_host ) {
+	corsivo_layouts_assert(
+		\Corsivo\Layouts\value_has_disallowed_remote_url( 'url(' . $local_origin . $disguised_host . ')', 'pattern-smoke', 'post' ),
+		$disguised_host . ' was accepted as a local host.'
+	);
+}
+
+$pattern_file = get_temp_dir() . 'layouts-smoke-' . wp_generate_uuid4() . '.php';
+$edited_post  = $GLOBALS['post'] ?? null;
+file_put_contents( $pattern_file, '<?php $GLOBALS["post"] = "changed by the pattern"; ?><p>Pattern</p>' );
+register_block_pattern( 'layouts-smoke/looping', array( 'title' => 'Looping', 'filePath' => $pattern_file ) );
+$looping_pattern_content = \Corsivo\Layouts\get_pattern_content( 'layouts-smoke/looping' );
+unlink( $pattern_file );
+corsivo_layouts_assert(
+	'<p>Pattern</p>' === $looping_pattern_content && $edited_post === $GLOBALS['post'],
+	'Reading a pattern changed the edited post.'
+);
+
+corsivo_layouts_assert(
+	\Corsivo\Layouts\block_templates_have_remote_resources(
+		array( array( 'core/pattern', array( 'slug' => 'layouts-smoke/missing' ), array() ) ),
+		'pattern-smoke',
+		'post'
+	),
+	'Unregistered pattern preview stayed enabled.'
+);
+
 corsivo_layouts_assert(
 	'' === \Corsivo\Layouts\normalize_preview_image(
 		'https:///tracker.example/image.jpg',

@@ -236,11 +236,12 @@ function value_has_disallowed_remote_url( $value, $template_id, $post_type ) {
 		return '' === normalize_preview_image( $value, $template_id, $post_type );
 	}
 
-	if ( ! preg_match_all( '/(?:https?:[^\s"\'<>]+|\/\/[^\s"\'<>]+)/i', $value, $matches ) ) {
-		return false;
-	}
+	$value = preg_replace( '/\sxmlns(?::\w+)?\s*=\s*(["\'])http:\/\/www\.w3\.org\/[\w.\/#-]*\1/i', ' ', $value ) ?? $value;
 
-	foreach ( $matches[0] as $url ) {
+	preg_match_all( '/(?:https?:|\/\/)[^\s"\'<>]+/i', $value, $urls );
+	preg_match_all( '/(?<=[(),;])(?=((?:https?:|\/\/)[^\s"\'<>]+))/i', $value, $urls_after_separator );
+
+	foreach ( array_merge( $urls[0], $urls_after_separator[1] ) as $url ) {
 		if ( '' === normalize_preview_image( $url, $template_id, $post_type ) ) {
 			return true;
 		}
@@ -249,7 +250,83 @@ function value_has_disallowed_remote_url( $value, $template_id, $post_type ) {
 	return false;
 }
 
-function block_templates_have_remote_resources( $blocks, $template_id, $post_type, $resource_attributes = null ) {
+function markup_has_remote_resources( $markup, $template_id, $post_type ) {
+	$tags = new \WP_HTML_Tag_Processor( $markup );
+
+	while ( $tags->next_tag() ) {
+		$resources = array(
+			$tags->get_attribute( 'src' ),
+			$tags->get_attribute( 'srcdoc' ),
+			' ' . $tags->get_attribute( 'srcset' ),
+			$tags->get_attribute( 'poster' ),
+			$tags->get_attribute( 'data' ),
+			$tags->get_attribute( 'background' ),
+			$tags->get_attribute( 'style' ),
+			$tags->get_attribute( 'xlink:href' ),
+			$tags->get_modifiable_text(),
+		);
+
+		if ( ! in_array( $tags->get_tag(), array( 'A', 'AREA' ), true ) ) {
+			$resources[] = $tags->get_attribute( 'href' );
+		}
+
+		if ( value_has_disallowed_remote_url( $resources, $template_id, $post_type ) ) {
+			return true;
+		}
+	}
+
+	return $tags->paused_at_incomplete_token();
+}
+
+function parsed_blocks_as_templates( $parsed_blocks ) {
+	return array_map(
+		static function ( $block ) {
+			$attributes = $block['attrs'];
+
+			if ( 'core/html' === $block['blockName'] ) {
+				$attributes['content'] = $block['innerHTML'];
+			}
+
+			return array( (string) $block['blockName'], $attributes, parsed_blocks_as_templates( $block['innerBlocks'] ) );
+		},
+		$parsed_blocks
+	);
+}
+
+function get_pattern_content( $slug ) {
+	global $post;
+
+	$edited_post = $post;
+	$pattern     = \WP_Block_Patterns_Registry::get_instance()->get_registered( $slug );
+	$post        = $edited_post;
+
+	return $pattern['content'] ?? null;
+}
+
+function pattern_has_remote_resources( $slug, $template_id, $post_type, $resource_attributes, $inspected_patterns ) {
+	if ( in_array( $slug, $inspected_patterns, true ) ) {
+		return false;
+	}
+
+	$content = get_pattern_content( $slug );
+
+	if ( null === $content ) {
+		return true;
+	}
+
+	$inspected_patterns[] = $slug;
+
+	return markup_has_remote_resources( $content, $template_id, $post_type ) ||
+		block_templates_have_remote_resources(
+			parsed_blocks_as_templates( parse_blocks( $content ) ),
+			$template_id,
+			$post_type,
+			$resource_attributes,
+			$inspected_patterns
+		);
+}
+
+function block_templates_have_remote_resources( $blocks, $template_id, $post_type, $resource_attributes = null, $inspected_patterns = array() ) {
 	if ( null === $resource_attributes ) {
 		$default_resource_attributes = array(
 			'core/audio'      => array( 'src' ),
@@ -299,7 +376,7 @@ function block_templates_have_remote_resources( $blocks, $template_id, $post_typ
 			$background_image = ( (array) $background_image )['url'] ?? null;
 		}
 
-		if ( value_has_disallowed_remote_url( $background_image, $template_id, $post_type ) ) {
+		if ( value_has_disallowed_remote_url( array( $background_image, $style['css'] ?? null ), $template_id, $post_type ) ) {
 			return true;
 		}
 
@@ -319,7 +396,15 @@ function block_templates_have_remote_resources( $blocks, $template_id, $post_typ
 			}
 		}
 
-		if ( block_templates_have_remote_resources( $block[2], $template_id, $post_type, $resource_attributes ) ) {
+		if (
+			'core/pattern' === $block[0] &&
+			is_string( $block[1]['slug'] ?? null ) &&
+			pattern_has_remote_resources( $block[1]['slug'], $template_id, $post_type, $resource_attributes, $inspected_patterns )
+		) {
+			return true;
+		}
+
+		if ( block_templates_have_remote_resources( $block[2], $template_id, $post_type, $resource_attributes, $inspected_patterns ) ) {
 			return true;
 		}
 	}

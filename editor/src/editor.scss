@@ -47,9 +47,7 @@
 }
 
 .corsivo-layouts-card-preview {
-	display: flex;
-	align-items: center;
-	justify-content: center;
+	display: block;
 	overflow: hidden;
 	width: 100%;
 	aspect-ratio: 4 / 3;
@@ -67,6 +65,9 @@
 }
 
 .corsivo-layouts-card-placeholder {
+	display: grid;
+	place-items: center;
+	height: 100%;
 	padding: 16px;
 	font-size: 12px;
 	font-weight: 600;
