@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Corsivo Layouts
  * Description:       Layout di partenza per l'editor a blocchi: applica strutture di blocchi predefinite a post e pagine.
- * Version:           1.2.2
+ * Version:           1.2.3
  * Update URI:        https://www.corsivo.dev/plugins/corsivo-layouts
  * Text Domain:       corsivo-layouts
  * Domain Path:       /languages
@@ -17,7 +17,7 @@ namespace Corsivo\Layouts;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION                 = '1.2.2';
+const VERSION                 = '1.2.3';
 const SCRIPT_HANDLE           = 'corsivo-layouts-editor';
 const MAX_TEMPLATES           = 100;
 const MAX_TEMPLATE_CANDIDATES = 500;
